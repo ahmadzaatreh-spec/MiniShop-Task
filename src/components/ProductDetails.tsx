@@ -1,22 +1,37 @@
 import { Link } from "react-router-dom";
-import type { Product, Status } from "../types";
+
 import StatusMessage from "./StatusMessage";
 
-type Props = {
+import { getPrice, formatPrice } from "../utils/price";
+
+import type { Product, Status } from "../types";
+
+type ProductDetailsProps = {
   product: Product | null;
   status: Status;
   onRetry: () => void;
 };
 
-function ProductDetails({ product, status, onRetry }: Props) {
+export default function ProductDetails({
+  product,
+  status,
+  onRetry
+}: ProductDetailsProps) {
   return (
-    <main className="details-page">
-      <h1 className="logo">
-        Mini<span>Shop</span>
-      </h1>
+    <main
+      id="main-content"
+      className="details-page"
+      tabIndex={-1}
+      aria-busy={status === "loading"}
+    >
+      <header className="header">
+        <Link to="/" className="logo">
+          Mini<span>Shop</span>
+        </Link>
+      </header>
 
       <Link to="/" className="back-button">
-        ← Back
+        ← Back to shop
       </Link>
 
       {status === "loading" && (
@@ -24,12 +39,17 @@ function ProductDetails({ product, status, onRetry }: Props) {
       )}
 
       {status === "error" && (
-        <StatusMessage status="error" onRetry={onRetry} />
+        <StatusMessage
+          status="error"
+          onRetry={onRetry}
+        />
       )}
 
       {status === "success" && product && (
-        <div className="details-layout">
-          <div className={`details-image ${product.category}`}>
+        <article className="details-layout">
+          <div
+            className={`details-image ${product.category}`}
+          >
             <img
               src={product.images[0] || product.thumbnail}
               alt={product.title}
@@ -44,8 +64,20 @@ function ProductDetails({ product, status, onRetry }: Props) {
             <h1>{product.title}</h1>
 
             <div className="details-price">
-              <strong>${product.price.toFixed(2)}</strong>
-              <span className="rating">
+              <strong>
+                {formatPrice(getPrice(product))}
+              </strong>
+
+              {product.discountPercentage > 0 && (
+                <del>
+                  {formatPrice(product.price)}
+                </del>
+              )}
+
+              <span
+                className="rating"
+                aria-label={`Rated ${product.rating} out of 5`}
+              >
                 ★ {product.rating.toFixed(1)}
               </span>
             </div>
@@ -55,12 +87,18 @@ function ProductDetails({ product, status, onRetry }: Props) {
             <div className="specifications">
               <div>
                 <span>BRAND</span>
-                <strong>{product.brand || "Unknown"}</strong>
+                <strong>
+                  {product.brand || "Not specified"}
+                </strong>
               </div>
 
               <div>
-                <span>IN STOCK</span>
-                <strong>{product.stock}</strong>
+                <span>STOCK</span>
+                <strong>
+                  {product.stock > 0
+                    ? `${product.stock} available`
+                    : "Out of stock"}
+                </strong>
               </div>
 
               <div>
@@ -69,10 +107,8 @@ function ProductDetails({ product, status, onRetry }: Props) {
               </div>
             </div>
           </div>
-        </div>
+        </article>
       )}
     </main>
   );
 }
-
-export default ProductDetails;

@@ -1,125 +1,148 @@
-import type { CartItem, Product } from "../types";
+import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 
-type Props = {
+import Button from "./shared/Button";
+import CartItemRow from "./CartItemRow";
+
+import { formatPrice } from "../utils/price";
+import type { CartItem } from "../types";
+
+type CartDrawerProps = {
   cart: CartItem[];
   count: number;
   subtotal: number;
   discounts: number;
   total: number;
-  getPrice: (product: Product) => number;
   onClose: () => void;
   onIncrease: (id: number) => void;
   onDecrease: (id: number) => void;
   onRemove: (id: number) => void;
 };
 
-function CartDrawer({
+export default function CartDrawer({
   cart,
   count,
   subtotal,
   discounts,
   total,
-  getPrice,
   onClose,
   onIncrease,
   onDecrease,
   onRemove
-}: Props) {
-  return (
-    <aside className="cart-drawer">
-      <div className="cart-header">
-        <h2>Your cart ({count})</h2>
+}: CartDrawerProps) {
+  const navigate = useNavigate();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-        <button className="close-button" onClick={onClose}>
+  useEffect(() => {
+    const previousFocus =
+      document.activeElement as HTMLElement | null;
+
+    closeButtonRef.current?.focus();
+
+    return () => {
+      if (previousFocus?.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
+    };
+  }, [onClose]);
+
+  function handleCheckout() {
+    if (cart.length === 0) return;
+
+    onClose();
+    navigate("/checkout");
+  }
+
+  return (
+    <aside
+      className="cart-drawer"
+      aria-labelledby="cart-heading"
+    >
+      <header className="cart-header">
+        <h2 id="cart-heading">
+          Your cart ({count})
+        </h2>
+
+        <button
+          ref={closeButtonRef}
+          type="button"
+          className="close-button"
+          onClick={onClose}
+          aria-label="Close cart"
+        >
           Esc ×
         </button>
-      </div>
+      </header>
 
-      <div className="cart-items">
-        {cart.length === 0 && (
-          <p className="empty-cart">Your cart is empty.</p>
-        )}
-
-        {cart.map(({ product, qty }) => (
-          <article className="cart-item" key={product.id}>
-            <img
-              className={product.category}
-              src={product.thumbnail}
-              alt={product.title}
+      <section
+        className="cart-items"
+        aria-label="Cart items"
+      >
+        {cart.length === 0 ? (
+          <p className="empty-cart" role="status">
+            Your cart is empty.
+          </p>
+        ) : (
+          cart.map(item => (
+            <CartItemRow
+              key={item.product.id}
+              item={item}
+              onIncrease={onIncrease}
+              onDecrease={onDecrease}
+              onRemove={onRemove}
             />
+          ))
+        )}
+      </section>
 
-            <div className="cart-item-info">
-              <h3>{product.title}</h3>
-
-              <p>${getPrice(product).toFixed(2)} each</p>
-
-              <div className="quantity-controls">
-                <button
-                  aria-label="Decrease quantity"
-                  onClick={() => onDecrease(product.id)}
-                  disabled={qty <= 1}
-                >
-                  −
-                </button>
-
-                <span>{qty}</span>
-
-                <button
-                  aria-label="Increase quantity"
-                  onClick={() => onIncrease(product.id)}
-                  disabled={qty >= product.stock}
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div className="cart-item-price">
-              <strong>
-                ${(getPrice(product) * qty).toFixed(2)}
-              </strong>
-
-              <button
-                className="remove-button"
-                onClick={() => onRemove(product.id)}
-              >
-                Remove
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
-
-      <div className="cart-summary">
+      <section
+        className="cart-summary"
+        aria-label="Cart summary"
+      >
         <div className="summary-row">
           <span>Subtotal</span>
-          <span>${subtotal.toFixed(2)}</span>
+          <strong>{formatPrice(subtotal)}</strong>
         </div>
 
         <div className="summary-row discounts">
           <span>Discounts</span>
-          <span>−${discounts.toFixed(2)}</span>
+          <strong>−{formatPrice(discounts)}</strong>
         </div>
 
         <div className="summary-row total">
           <strong>Total</strong>
-          <strong>${total.toFixed(2)}</strong>
+          <strong>{formatPrice(total)}</strong>
         </div>
 
-        <button
+        <Button
           className="primary-button"
-          type="button"
           disabled={cart.length === 0}
+          onClick={handleCheckout}
         >
           Checkout
-        </button>
+        </Button>
 
         <p className="saved-message">
           Cart is saved — it's still here after a refresh
         </p>
-      </div>
+      </section>
     </aside>
   );
 }
-
-export default CartDrawer;

@@ -1,4 +1,6 @@
-type Props = {
+import Button from "./shared/Button";
+
+type StatusMessageProps = {
   status: "loading" | "error" | "empty";
   search?: string;
   category?: string;
@@ -6,57 +8,98 @@ type Props = {
   onClear?: () => void;
 };
 
-function StatusMessage({
+export default function StatusMessage({
   status,
   search = "",
   category = "all",
   onRetry,
   onClear
-}: Props) {
-  return (
-    <section className="status-panel" role="status">
-      <span className="status-label">
-        {status === "empty" ? "EMPTY · NO RESULTS" : status}
-      </span>
+}: StatusMessageProps) {
+  if (status === "loading") {
+    return (
+      <section
+        className="status-panel"
+        role="status"
+      >
+        <span className="status-label">
+          Loading
+        </span>
 
-      {status === "loading" && (
-        <>
-          <div className="spinner" />
-          <p>Loading products...</p>
-        </>
-      )}
+        <div
+          className="spinner"
+          aria-hidden="true"
+        />
 
-      {status === "error" && (
-        <>
-          <span className="status-icon">⚠️</span>
-          <h2 className="error">Something went wrong</h2>
-          <p>Couldn't load products. Please try again.</p>
+        <p>Loading products...</p>
+      </section>
+    );
+  }
 
-          <button className="outline-button" onClick={onRetry}>
-            Retry
-          </button>
-        </>
-      )}
+  if (status === "error") {
+    return (
+      <section className="status-panel">
+        <span className="status-label error">
+          Error
+        </span>
 
-      {status === "empty" && (
-        <>
-          <span className="status-icon">🔍</span>
-          <h2>No products found</h2>
+        <span
+          className="status-icon error"
+          aria-hidden="true"
+        >
+          ⚠
+        </span>
+
+        <div role="alert">
+          <h2>Something went wrong</h2>
 
           <p>
-            Nothing matches {search && `"${search}"`}
-            {category !== "all" && (
-              <> in <strong>{category}</strong></>
-            )}
+            Couldn't load products. Please try again.
           </p>
+        </div>
 
-          <button className="outline-button" onClick={onClear}>
-            Clear filters
-          </button>
-        </>
+        {onRetry && (
+          <Button
+            className="outline-button"
+            onClick={onRetry}
+          >
+            Try again
+          </Button>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="status-panel">
+      <span className="status-label">
+        Empty · No results
+      </span>
+
+      <span
+        className="status-icon"
+        aria-hidden="true"
+      >
+        🔍
+      </span>
+
+      <div role="status">
+        <h2>No products found</h2>
+
+        <p>
+          Nothing matches
+          {search.trim() && ` "${search.trim()}"`}
+          {category !== "all" && ` in ${category}`}.
+        </p>
+      </div>
+
+      {onClear && (
+        <Button
+          className="outline-button"
+          onClick={onClear}
+        >
+          Clear filters
+        </Button>
       )}
     </section>
   );
 }
-
-export default StatusMessage;
