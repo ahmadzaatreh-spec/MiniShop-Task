@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import Button from "./shared/Button";
 
 import type {
@@ -28,68 +30,112 @@ export default function Toolbar({
   onClear,
   onRetryCategories
 }: ToolbarProps) {
+  const categoriesRef = useRef<HTMLDivElement>(null);
+
+  function scrollCategories(direction: "left" | "right") {
+    const container = categoriesRef.current;
+
+    if (!container) return;
+
+    const distance = container.clientWidth * 0.7;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    container.scrollBy({
+      left: direction === "left" ? -distance : distance,
+      behavior: reducedMotion ? "instant" : "smooth"
+    });
+  }
+
   return (
     <section
       className="toolbar"
       aria-label="Product filters"
     >
-      <div
-        className="categories"
-        role="group"
-        aria-label="Filter by category"
-        aria-busy={categoryStatus === "loading"}
-        tabIndex={0}
+      <nav
+        className="category-navigation"
+        aria-label="Product categories"
       >
         <Button
-          className={
-            filters.category === "all" ? "active" : ""
-          }
-          aria-pressed={filters.category === "all"}
-          onClick={() => onCategoryChange("all")}
+          className="category-arrow"
+          onClick={() => scrollCategories("left")}
+          aria-label="Scroll categories left"
+          aria-controls="category-list"
         >
-          All
+          ‹
         </Button>
 
-        {categories.map(category => (
+        <div
+          id="category-list"
+          ref={categoriesRef}
+          className="categories"
+          role="group"
+          aria-label="Filter by category"
+          aria-busy={categoryStatus === "loading"}
+          tabIndex={0}
+        >
           <Button
-            key={category.slug}
             className={
-              filters.category === category.slug
-                ? "active"
-                : ""
+              filters.category === "all" ? "active" : ""
             }
-            aria-pressed={
-              filters.category === category.slug
-            }
-            onClick={() =>
-              onCategoryChange(category.slug)
-            }
+            aria-pressed={filters.category === "all"}
+            onClick={() => onCategoryChange("all")}
           >
-            {category.name}
+            All
           </Button>
-        ))}
 
-        {categoryStatus === "loading" && (
-          <p role="status">
-            Loading categories...
-          </p>
-        )}
-
-        {categoryStatus === "error" && (
-          <>
-            <p role="alert">
-              Couldn't load categories.
-            </p>
-
+          {categories.map(category => (
             <Button
-              className="outline-button"
-              onClick={onRetryCategories}
+              key={category.slug}
+              className={
+                filters.category === category.slug
+                  ? "active"
+                  : ""
+              }
+              aria-pressed={
+                filters.category === category.slug
+              }
+              onClick={() =>
+                onCategoryChange(category.slug)
+              }
             >
-              Retry
+              {category.name}
             </Button>
-          </>
-        )}
-      </div>
+          ))}
+
+          {categoryStatus === "loading" && (
+            <p role="status">
+              Loading categories...
+            </p>
+          )}
+
+          {categoryStatus === "error" && (
+            <>
+              <p role="alert">
+                Couldn't load categories.
+              </p>
+
+              <Button
+                className="outline-button"
+                onClick={onRetryCategories}
+              >
+                Retry
+              </Button>
+            </>
+          )}
+        </div>
+
+        <Button
+          className="category-arrow"
+          onClick={() => scrollCategories("right")}
+          aria-label="Scroll categories right"
+          aria-controls="category-list"
+        >
+          ›
+        </Button>
+      </nav>
 
       <div className="sort-container">
         <label htmlFor="product-sort">
