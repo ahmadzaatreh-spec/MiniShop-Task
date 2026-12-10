@@ -6,7 +6,6 @@ import {
 
 import ShopPage from "../pages/ShopPage";
 import ProductPage from "../pages/ProductPage";
-import CheckoutPage from "../pages/CheckoutPage";
 
 import { CartProvider } from "../context/CartContext";
 
@@ -37,10 +36,6 @@ const router = createBrowserRouter([
   {
     path: "/products/:id",
     element: <ProductPage />
-  },
-  {
-    path: "/checkout",
-    element: <CheckoutPage />
   },
   {
     path: "*",

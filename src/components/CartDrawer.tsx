@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 
 import Button from "./shared/Button";
 import CartItemRow from "./CartItemRow";
 
 import { formatPrice } from "../utils/price";
+
 import type { CartItem } from "../types";
 
 type CartDrawerProps = {
@@ -17,6 +17,7 @@ type CartDrawerProps = {
   onIncrease: (id: number) => void;
   onDecrease: (id: number) => void;
   onRemove: (id: number) => void;
+  onCheckout: () => void;
 };
 
 export default function CartDrawer({
@@ -28,9 +29,9 @@ export default function CartDrawer({
   onClose,
   onIncrease,
   onDecrease,
-  onRemove
+  onRemove,
+  onCheckout
 }: CartDrawerProps) {
-  const navigate = useNavigate();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -48,7 +49,10 @@ export default function CartDrawer({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (
+        event.key === "Escape" &&
+        !document.querySelector("dialog[open]")
+      ) {
         onClose();
       }
     }
@@ -62,13 +66,6 @@ export default function CartDrawer({
       );
     };
   }, [onClose]);
-
-  function handleCheckout() {
-    if (cart.length === 0) return;
-
-    onClose();
-    navigate("/checkout");
-  }
 
   return (
     <aside
@@ -134,7 +131,8 @@ export default function CartDrawer({
         <Button
           className="primary-button"
           disabled={cart.length === 0}
-          onClick={handleCheckout}
+          onClick={onCheckout}
+          aria-haspopup="dialog"
         >
           Checkout
         </Button>

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import ProductDetails from "../components/ProductDetails";
-import { fetchProductById } from "../api/products.api";
+
+import { getProductById } from "../api/products.api";
 
 import type { Product, Status } from "../types";
 
@@ -15,46 +16,48 @@ export default function ProductPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
+
     const productId = Number(id);
 
-    setStatus("loading");
     setProduct(null);
+    setStatus("loading");
 
     if (!Number.isSafeInteger(productId) || productId <= 0) {
       setStatus("error");
-
-      return () => controller.abort();
+      return;
     }
 
     async function loadProduct() {
       try {
-        const data = await fetchProductById(
+        const result = await getProductById(
           productId,
-          controller.signal
+          signal
         );
 
-        if (!controller.signal.aborted) {
-          setProduct(data);
-          setStatus("success");
-        }
+        if (signal.aborted) return;
+
+        setProduct(result);
+        setStatus("success");
       } catch {
-        if (!controller.signal.aborted) {
-          setStatus("error");
-        }
+        if (signal.aborted) return;
+
+        setStatus("error");
       }
     }
 
     loadProduct();
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+    };
   }, [id, retryCount]);
 
   useEffect(() => {
-    document.title =
-      status === "success" && product
-        ? `${product.title} | MiniShop`
-        : "Product details | MiniShop";
-  }, [product, status]);
+    document.title = product
+      ? `${product.title} | MiniShop`
+      : "Product details | MiniShop";
+  }, [product]);
 
   function retry() {
     setRetryCount(previous => previous + 1);
@@ -62,8 +65,11 @@ export default function ProductPage() {
 
   return (
     <>
-      <a href="#main-content" className="skip-link">
-        Skip to main content
+      <a
+        href="#main-content"
+        className="skip-link"
+      >
+        Skip to product details
       </a>
 
       <ProductDetails

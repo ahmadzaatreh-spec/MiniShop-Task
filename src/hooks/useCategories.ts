@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { fetchCategories } from "../api/categories.api";
+
+import { getCategories } from "../api/categories.api";
+
 import type { Category, Status } from "../types";
 
 export default function useCategories() {
@@ -10,34 +12,37 @@ export default function useCategories() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
 
     setStatus("loading");
     setError("");
 
     async function loadCategories() {
       try {
-        const data = await fetchCategories(controller.signal);
+        const result = await getCategories(signal);
 
-        if (!controller.signal.aborted) {
-          setCategories(data);
-          setStatus("success");
-        }
+        if (signal.aborted) return;
+
+        setCategories(result);
+        setStatus("success");
       } catch (error) {
-        if (!controller.signal.aborted) {
-          setError(
-            error instanceof Error
-              ? error.message
-              : "Failed to load categories"
-          );
+        if (signal.aborted) return;
 
-          setStatus("error");
-        }
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Failed to load categories"
+        );
+
+        setStatus("error");
       }
     }
 
     loadCategories();
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+    };
   }, [retryCount]);
 
   function retry() {

@@ -3,109 +3,85 @@ import { request } from "./client";
 import type {
   Product,
   ProductsResponse,
-  ProductFilters
+  SortOrder
 } from "../types";
 
 export const PAGE_SIZE = 24;
 
-export async function fetchProducts(
-  filters: ProductFilters,
-  page = 1,
-  signal?: AbortSignal
-): Promise<ProductsResponse> {
-  const search = filters.search.trim();
-  const category = filters.category;
-  const skip = (page - 1) * PAGE_SIZE;
+export interface PaginationParams {
+  limit?: number;
+  skip?: number;
+  sort?: SortOrder;
+  signal?: AbortSignal;
+}
 
+function createParams({
+  limit = PAGE_SIZE,
+  skip = 0,
+  sort = "default"
+}: PaginationParams): URLSearchParams {
   const params = new URLSearchParams({
-    limit: String(PAGE_SIZE),
+    limit: String(limit),
     skip: String(skip)
   });
 
-  switch (filters.sort) {
-    case "price-asc":
-      params.set("sortBy", "price");
-      params.set("order", "asc");
-      break;
+  const sorting = {
+    default: { sortBy: "id", order: "asc" },
+    "price-asc": { sortBy: "price", order: "asc" },
+    "price-desc": { sortBy: "price", order: "desc" },
+    rating: { sortBy: "rating", order: "desc" }
+  };
 
-    case "price-desc":
-      params.set("sortBy", "price");
-      params.set("order", "desc");
-      break;
+  params.set("sortBy", sorting[sort].sortBy);
+  params.set("order", sorting[sort].order);
 
-    case "rating":
-      params.set("sortBy", "rating");
-      params.set("order", "desc");
-      break;
+  return params;
+}
 
-    default:
-      params.set("sortBy", "id");
-      params.set("order", "asc");
-  }
-
-  if (search && category !== "all") {
-    const searchParams = new URLSearchParams(params);
-
-    searchParams.set("q", search);
-    searchParams.set("limit", "0");
-    searchParams.set("skip", "0");
-
-    const [searchResults, categoryResults] =
-      await Promise.all([
-        request<ProductsResponse>(
-          `/products/search?${searchParams}`,
-          signal
-        ),
-        request<ProductsResponse>(
-          `/products/category/${encodeURIComponent(category)}?limit=0`,
-          signal
-        )
-      ]);
-
-    const categoryIds = new Set(
-      categoryResults.products.map(product => product.id)
-    );
-
-    const filteredProducts = searchResults.products.filter(
-      product => categoryIds.has(product.id)
-    );
-
-    return {
-      products: filteredProducts.slice(skip, skip + PAGE_SIZE),
-      total: filteredProducts.length,
-      skip,
-      limit: PAGE_SIZE
-    };
-  }
-
-  if (search) {
-    params.set("q", search);
-
-    return request<ProductsResponse>(
-      `/products/search?${params}`,
-      signal
-    );
-  }
-
-  if (category !== "all") {
-    return request<ProductsResponse>(
-      `/products/category/${encodeURIComponent(category)}?${params}`,
-      signal
-    );
-  }
+export async function getProducts(
+  options: PaginationParams = {}
+): Promise<ProductsResponse> {
+  const params = createParams(options);
 
   return request<ProductsResponse>(
-    `/products?${params}`,
-    signal
+    `/products?${params.toString()}`,
+    options.signal
   );
 }
 
-export function fetchProductById(
-  id: number,
+export async function getProductById(
+  id: string | number,
   signal?: AbortSignal
 ): Promise<Product> {
   return request<Product>(
     `/products/${id}`,
     signal
+  );
+}
+
+export async function searchProducts(
+  query: string,
+  options: PaginationParams = {}
+): Promise<ProductsResponse> {
+  const params = createParams(options);
+
+  params.set("q", query.trim());
+
+  return request<ProductsResponse>(
+    `/products/search?${params.toString()}`,
+    options.signal
+  );
+}
+
+export async function getProductsByCategory(
+  categorySlug: string,
+  options: PaginationParams = {}
+): Promise<ProductsResponse> {
+  const params = createParams(options);
+  const encodedCategory = encodeURIComponent(categorySlug);
+
+  return request<ProductsResponse>(
+    `/products/category/${encodedCategory}?${params.toString()}`,
+    options.signal
   );
 }

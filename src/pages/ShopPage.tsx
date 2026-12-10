@@ -1,10 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState, useCallback } from "react";
 
 import Header from "../components/Header";
 import Toolbar from "../components/Toolbar";
 import ProductGrid from "../components/ProductGrid";
 import StatusMessage from "../components/StatusMessage";
 import CartDrawer from "../components/CartDrawer";
+import CheckoutDialog from "../components/CheckoutDialog";
+import OrderConfirmation from "../components/OrderConfirmation";
 
 import useProducts from "../hooks/useProducts";
 import useCategories from "../hooks/useCategories";
@@ -12,7 +14,14 @@ import useFilters from "../hooks/useFilters";
 
 import { useCartContext } from "../context/CartContext";
 
+import type { Order } from "../types";
+
 export default function ShopPage() {
+  const [isCheckoutOpen, setIsCheckoutOpen] =
+    useState(false);
+
+  const [order, setOrder] = useState<Order | null>(null);
+
   const {
     filters,
     page,
@@ -20,8 +29,7 @@ export default function ShopPage() {
     setSearch,
     setCategory,
     setSort,
-    clearFilters,
-    hasActiveFilters
+    clearFilters
   } = useFilters();
 
   const {
@@ -61,6 +69,25 @@ export default function ShopPage() {
     });
   }
 
+  function handleCheckout() {
+    if (cart.cart.length === 0) return;
+
+    setIsCheckoutOpen(true);
+  }
+
+  const handleOrderPlaced = useCallback(
+    (completedOrder: Order) => {
+      setIsCheckoutOpen(false);
+      setOrder(completedOrder);
+    },
+    []
+  );
+
+  function handleContinueShopping() {
+    setOrder(null);
+    cart.closeCart();
+  }
+
   return (
     <>
       <a
@@ -76,12 +103,23 @@ export default function ShopPage() {
         }`}
       >
         <div className="shop-content">
-          <Header
-            search={filters.search}
-            cartCount={cart.count}
-            onSearchChange={setSearch}
-            onCartOpen={cart.openCart}
-          />
+          <div className="sticky-header">
+            <Header
+              search={filters.search}
+              cartCount={cart.count}
+              onSearchChange={setSearch}
+              onCartOpen={cart.openCart}
+            />
+
+            <Toolbar
+              categories={categories}
+              categoryStatus={categoryStatus}
+              filters={filters}
+              onCategoryChange={setCategory}
+              onSortChange={setSort}
+              onRetryCategories={retryCategories}
+            />
+          </div>
 
           <main
             id="main-content"
@@ -90,17 +128,6 @@ export default function ShopPage() {
             <h1 className="sr-only">
               MiniShop products
             </h1>
-
-            <Toolbar
-              categories={categories}
-              categoryStatus={categoryStatus}
-              filters={filters}
-              hasActiveFilters={hasActiveFilters}
-              onCategoryChange={setCategory}
-              onSortChange={setSort}
-              onClear={clearFilters}
-              onRetryCategories={retryCategories}
-            />
 
             {status === "loading" && (
               <StatusMessage status="loading" />
@@ -147,9 +174,27 @@ export default function ShopPage() {
             onIncrease={cart.increaseQuantity}
             onDecrease={cart.decreaseQuantity}
             onRemove={cart.removeFromCart}
+            onCheckout={handleCheckout}
           />
         )}
       </div>
+
+      {isCheckoutOpen && (
+        <CheckoutDialog
+          cart={cart.cart}
+          total={cart.total}
+          clearCart={cart.clearCart}
+          onClose={() => setIsCheckoutOpen(false)}
+          onOrderPlaced={handleOrderPlaced}
+        />
+      )}
+
+      {order && (
+        <OrderConfirmation
+          order={order}
+          onContinue={handleContinueShopping}
+        />
+      )}
     </>
   );
 }

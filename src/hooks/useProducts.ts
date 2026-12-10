@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 
 import {
-  fetchProducts,
+  getProducts,
+  searchProducts,
+  getProductsByCategory,
   PAGE_SIZE
 } from "../api/products.api";
 
 import type {
   Product,
   ProductFilters,
+  ProductsResponse,
   Status
 } from "../types";
 
@@ -25,28 +28,76 @@ export default function useProducts(
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
+
+    const query = search.trim();
+    const skip = (page - 1) * PAGE_SIZE;
+
+    const options = {
+      limit: PAGE_SIZE,
+      skip,
+      sort,
+      signal
+    };
 
     setStatus("loading");
     setError("");
 
     async function loadProducts() {
       try {
-        const data = await fetchProducts(
-          { search, category, sort },
-          page,
-          controller.signal
-        );
+        let result: ProductsResponse;
 
-        if (controller.signal.aborted) return;
+        if (query && category !== "all") {
+          const allOptions = {
+            ...options,
+            limit: 0,
+            skip: 0
+          };
 
-        setProducts(data.products);
-        setTotal(data.total);
+          const [searchResults, categoryResults] =
+            await Promise.all([
+              searchProducts(query, allOptions),
+              getProductsByCategory(category, allOptions)
+            ]);
+
+          const categoryIds = new Set(
+            categoryResults.products.map(
+              product => product.id
+            )
+          );
+
+          const filteredProducts =
+            searchResults.products.filter(
+              product => categoryIds.has(product.id)
+            );
+
+          result = {
+            products: filteredProducts.slice(
+              skip,
+              skip + PAGE_SIZE
+            ),
+            total: filteredProducts.length,
+            skip,
+            limit: PAGE_SIZE
+          };
+        } else if (query) {
+          result = await searchProducts(query, options);
+        } else if (category !== "all") {
+          result = await getProductsByCategory(
+            category,
+            options
+          );
+        } else {
+          result = await getProducts(options);
+        }
+
+        if (signal.aborted) return;
+
+        setProducts(result.products);
+        setTotal(result.total);
         setStatus("success");
       } catch (error) {
-        if (controller.signal.aborted) return;
-
-        setProducts([]);
-        setTotal(0);
+        if (signal.aborted) return;
 
         setError(
           error instanceof Error
@@ -58,14 +109,14 @@ export default function useProducts(
       }
     }
 
-    const timeout = setTimeout(
+    const timeout = window.setTimeout(
       loadProducts,
-      search.trim() ? 300 : 0
+      query ? 300 : 0
     );
 
     return () => {
-      clearTimeout(timeout);
       controller.abort();
+      window.clearTimeout(timeout);
     };
   }, [search, category, sort, page, retryCount]);
 
@@ -73,12 +124,10 @@ export default function useProducts(
     setRetryCount(previous => previous + 1);
   }
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
-
   return {
     products,
     total,
-    totalPages,
+    totalPages: Math.ceil(total / PAGE_SIZE),
     status,
     error,
     retry
